@@ -4,7 +4,7 @@ Moving lines from the worker on FinOpsBricks to the factory on Assembly Line.
 
 ## CLI profiles
 
-`al-orc` reads `~/.assemblyline/al-orc/config.yml`, the same format as fob-orc's
+`al-orc` reads `~/.al/al-orc/config.yml`, the same format as fob-orc's
 `~/.fob/fob-orc/config.yml` (`current_org`, then `orgs.<profile>.{api_url, api_key,
 api_secret}`). When the org was imported from FinOpsBricks, its API keys came with it, so the
 quickest setup is a copy of the fob-orc file with every `api_url` set to the Assembly Line
@@ -12,11 +12,11 @@ orchestrator. Do it with a script that writes the file and prints only profile n
 `0600`:
 
 ```bash
-mkdir -p ~/.assemblyline/al-orc
+mkdir -p ~/.al/al-orc
 sed -E 's#^( +api_url:).*#\1 https://orchestrator.assemblyline.sh#' ~/.fob/fob-orc/config.yml \
-  > ~/.assemblyline/al-orc/config.yml
-chmod 600 ~/.assemblyline/al-orc/config.yml
-for p in $(grep -E '^  [A-Za-z0-9_-]+:$' ~/.assemblyline/al-orc/config.yml | tr -d ' :'); do
+  > ~/.al/al-orc/config.yml
+chmod 600 ~/.al/al-orc/config.yml
+for p in $(grep -E '^  [A-Za-z0-9_-]+:$' ~/.al/al-orc/config.yml | tr -d ' :'); do
   al-orc --profile "$p" status | tail -3
 done
 ```
