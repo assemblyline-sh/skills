@@ -13,7 +13,7 @@ What changes between a repo on `@fob/lib-worker` 0.35.0 and one on
 | Imports | `from '@fob/lib-worker'` | `from '@assemblyline/lib-factory'` | script |
 | Entry point | `startWorker({ getHandler, callerUrl })` | `startFactory({ getHandler, callerUrl })` | script |
 | Env | `WORKER_LOCATION` | `FACTORY_LOCATION` | script (`.env.example`, `src/`, `scripts/`, `tests/`) |
-| Conveyor step slug in station files | `lib-worker:move_files` | `lib-factory:move_files` | script |
+| Conveyor in station files | a `lib-worker:move_files` step 0 (`source_bin`, or a `moves` array) | `"conveyor": { "from": "<source_bin>" }` (a list for `moves`), and the step dropped | script: `apply-renames.sh`, then `node <lib-factory repo>/scripts/migrate-conveyor.js` |
 | Repo pointer | `.orchestrator/worker.json` | `.orchestrator/factory.json` (`orchestrator_url`, `org`) | script |
 | Env, unchanged | `ORCHESTRATOR_URL`, `ORCHESTRATOR_API_KEY`, `ORCHESTRATOR_API_SECRET`, `POLL_INTERVAL_MS` | same | |
 | Layout, unchanged | `.orchestrator/{lines,stations}`, `temp/stations/<ST>/<bin>/`, `pointer.json`, `log.jsonl` | same | |
@@ -37,6 +37,7 @@ Search for each; the script reports hits but doesn't change them.
 | `clearTemp(work_record_id)` | Nothing: the lib never deletes `temp/work_records/`. Drop the call. |
 | `.orchestrator/scenarios/` and `steps run --scenario <name>` | `npx factory steps run <slug> --station <CODE> --set key=value` (repeatable). Each scenario usually flips one or two keys (`dry_run`, `batch_size`): note the `--set` line in the line's doc, then delete the folder. |
 | `al-orc stations run <id> --key=value`, station scenarios (`.orchestrator/scenarios/stations/`) | `al-orc stations run <id> --set key=value` |
+| `moveFilesStep` registered in `src/index.js` | Nothing: drop the import and the `[moveFilesStep.slug]` line. Since lib-factory 0.40 a station file that still has the step stops the session at boot, and the Orchestrator refuses it on push. |
 | `resolveConfig`, `getStepHandler`, `isStepDefinition`, `moveWorkpieces`, `isWorkpieceDir`, `workRecordDir`, `cleanupOrphanedDoing`, `startIntakeWatcher`, `runStepLocally`, `isLocalRun` | No longer exported. `startBinWatcher()` starts the intake watcher; `workRecordFile()` replaces `workRecordDir()`. |
 
 ## Words in docs and comments
@@ -57,7 +58,7 @@ the lib-worker changelog):
   `pointer.json`, and loose files are left alone. `move_files` lost its files mode: `mode:
   "files"`, `pattern` and `recursive` now fail the step. `splitBundlesStep`
   (`lib-worker:split_bundles`) is gone: drop its import and registration in `src/index.js`.
-  `moveFiles()` is gone: the bundled `lib-factory:move_files` step moves workpieces. A line that
+  `moveFiles()` is gone: the conveyor moves workpieces. A line that
   still moves loose files has to move to workpiece folders first. That's a change to the
   line, so plan it with the user before the migration.
 - **Below 0.33.0:** the bin watcher finds its stations through their **line**: it reads

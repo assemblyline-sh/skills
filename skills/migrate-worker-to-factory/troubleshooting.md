@@ -11,7 +11,8 @@ Problems met in earlier migrations, and what fixed them.
 | A scheduled station didn't run at the slot | `schedule_enabled` is still off in the orchestrator (the push didn't include it), or the job runner is down | `al-orc stations show <ST>`; push the station file again |
 | The first run here seeded everything again | The intake registry wasn't copied | Stop the line, delete what it seeded, copy `intake-registry.jsonl` from the worker, run again |
 | Station push says "Tags cleared" | The station file has no `tags`; push makes the orchestrator match the file | Add the tags to the file, or accept it. Tags only label stations |
-| A conveyor moves one batch per run and leaves the rest | `move_files` moves `batch_size` workpieces per run, by design | Run it again, or raise `batch_size` in the station file |
+| Boot error: `has a lib-factory:move_files step, which lib-factory 0.40 removed` | A station file still has the old conveyor step | Run lib-factory's `scripts/migrate-conveyor.js` from the factory root, push the changed stations, restart |
+| A station takes only part of its `input/` per run | Each station caps its own batch (`batch_size` in its step), by design | The watcher starts it again while `input/` has work; raise `batch_size` in the station file to take more |
 | Boot error: `has no line` / no `.orchestrator/lines/` | Repo from before lib-worker 0.33.0 | `al-orc lines pull --all`, then add `line` to each station file |
 | Boot error about `watch_enabled` without a conveyor or `watch_path` | A watched line-head with no inbox to watch | Give step 0 a `watch_path`, or schedule it instead |
 | `npm install` fails on `github:assemblyline-sh/lib-factory` | No access to the repo, or the tag doesn't exist | Check `git ls-remote git@github.com:assemblyline-sh/lib-factory.git` and the tag in `package.json` |

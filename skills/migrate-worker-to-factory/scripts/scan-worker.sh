@@ -62,6 +62,7 @@ node -e '
     if (steps.some((s) => s && s.startsWith("lib-worker:"))) flags.push("lib-worker slug");
     if (steps.includes("lib-worker:split_bundles")) flags.push("split_bundles (removed in 0.34)");
     if (cfg.mode === "files" || cfg.pattern || cfg.recursive) flags.push("move_files files mode (removed in 0.34)");
+    if (steps.some((s) => s && s.endsWith(":move_files"))) flags.push("move_files step -> conveyor.from (lib-factory 0.40)");
     if (!j.line) flags.push("no line");
     console.log(`  ${(j.short_code || f).padEnd(10)} line=${(j.line || "-").padEnd(8)} ${trig}${flags.length ? "  [" + flags.join(", ") + "]" : ""}`);
   }
