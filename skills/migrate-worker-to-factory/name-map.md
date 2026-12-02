@@ -16,7 +16,7 @@ What changes between a repo on `@fob/lib-worker` 0.35.0 and one on
 | Conveyor step slug in station files | `lib-worker:move_files` | `lib-factory:move_files` | script |
 | Repo pointer | `.orchestrator/worker.json` | `.orchestrator/factory.json` (`orchestrator_url`, `org`) | script |
 | Env, unchanged | `ORCHESTRATOR_URL`, `ORCHESTRATOR_API_KEY`, `ORCHESTRATOR_API_SECRET`, `POLL_INTERVAL_MS` | same | |
-| Layout, unchanged | `.orchestrator/{lines,stations,scenarios}`, `temp/stations/<ST>/<bin>/`, `pointer.json`, `log.jsonl` | same | |
+| Layout, unchanged | `.orchestrator/{lines,stations}`, `temp/stations/<ST>/<bin>/`, `pointer.json`, `log.jsonl` | same | |
 | Station libraries, unchanged | `@fob/lib-worker-ai`, `@fob/lib-worker-email`, `@fob/lib-worker-google`, `@fob/stm` | same: none of them imports lib-worker | |
 | CLIs | `fob-worker`, `fob-orc` | `fob-orc` → `al-orc` (same commands). `fob-worker steps …` → `npx factory steps …` (ships with lib-factory); `fob-worker lines/stations/workpieces/procs …` → `al-control … -f .` | docs: by hand |
 | CLI config | `~/.fob/fob-orc/config.yml` | `~/.al/al-orc/config.yml` | |
@@ -35,6 +35,8 @@ Search for each; the script reports hits but doesn't change them.
 | `{{env.X}}` in a station's step config | Read `process.env.X` in the step's code, and drop the field from the config and the schema |
 | `{{step_slug.field}}` in a station's step config | Sent as a literal now. Pass the data through a file in the workpiece folder, or merge the two steps. Plan it with the user. |
 | `clearTemp(work_record_id)` | Nothing: the lib never deletes `temp/work_records/`. Drop the call. |
+| `.orchestrator/scenarios/` and `steps run --scenario <name>` | `npx factory steps run <slug> --station <CODE> --set key=value` (repeatable). Each scenario usually flips one or two keys (`dry_run`, `batch_size`): note the `--set` line in the line's doc, then delete the folder. |
+| `al-orc stations run <id> --key=value`, station scenarios (`.orchestrator/scenarios/stations/`) | `al-orc stations run <id> --set key=value` |
 | `resolveConfig`, `getStepHandler`, `isStepDefinition`, `moveWorkpieces`, `isWorkpieceDir`, `workRecordDir`, `cleanupOrphanedDoing`, `startIntakeWatcher`, `runStepLocally`, `isLocalRun` | No longer exported. `startBinWatcher()` starts the intake watcher; `workRecordFile()` replaces `workRecordDir()`. |
 
 ## Words in docs and comments
