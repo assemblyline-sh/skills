@@ -30,7 +30,12 @@ Search for each; the script reports hits but doesn't change them.
 | `findItemByExternalId`, `createItem`, `findOrCreateItem` | Nothing: the item API no longer exists. Drop the call, or keep the data in the workpiece. |
 | `runProcess()` | `al-orc stations run <id>`, or `POST /api/v1/stations/:id/run` |
 | `work_record.item_snapshot` | Neither orchestrator sends it any more. Stations that read it were already broken; leave them out of the plan, or cast to keep the typecheck green: `/** @type {any} */ (work_record).item_snapshot` |
-| `validateEnv(options)` | `validateEnv()` takes no options |
+| `validateEnv(options)` | Nothing: `startFactory()` validates the env. Drop the call. |
+| `renderTemplate(name, data)` and `src/templates/` | `renderLocal(import.meta.url, './name.md', data)`, with the template moved next to the step that uses it |
+| `{{env.X}}` in a station's step config | Read `process.env.X` in the step's code, and drop the field from the config and the schema |
+| `{{step_slug.field}}` in a station's step config | Sent as a literal now. Pass the data through a file in the workpiece folder, or merge the two steps. Plan it with the user. |
+| `clearTemp(work_record_id)` | Nothing: the lib never deletes `temp/work_records/`. Drop the call. |
+| `resolveConfig`, `getStepHandler`, `isStepDefinition`, `moveWorkpieces`, `isWorkpieceDir`, `workRecordDir`, `cleanupOrphanedDoing`, `startIntakeWatcher`, `runStepLocally`, `isLocalRun` | No longer exported. `startBinWatcher()` starts the intake watcher; `workRecordFile()` replaces `workRecordDir()`. |
 
 ## Words in docs and comments
 
@@ -50,7 +55,7 @@ the lib-worker changelog):
   `pointer.json`, and loose files are left alone. `move_files` lost its files mode: `mode:
   "files"`, `pattern` and `recursive` now fail the step. `splitBundlesStep`
   (`lib-worker:split_bundles`) is gone: drop its import and registration in `src/index.js`.
-  `moveFiles()` is now `moveWorkpieces({ source_dir, target_dir, batch_size })`. A line that
+  `moveFiles()` is gone: the bundled `lib-factory:move_files` step moves workpieces. A line that
   still moves loose files has to move to workpiece folders first. That's a change to the
   line, so plan it with the user before the migration.
 - **Below 0.33.0:** the bin watcher finds its stations through their **line**: it reads
