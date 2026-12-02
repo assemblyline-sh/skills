@@ -94,6 +94,22 @@ replaces `.orchestrator/worker.json` with `.orchestrator/factory.json`, pointing
 Assembly Line orchestrator. The `@fob/*` station libraries (`lib-worker-ai`, `-email`, `-google`,
 `@fob/stm`) stay: they don't import lib-worker.
 
+Then move the steps to stations. A worker station runs a list of steps; a factory station
+has one handler, `src/stations/<CODE>__<name>/station.js`, and one `config`. lib-factory's
+repo (github.com/assemblyline-sh/lib-factory, not the npm package) has two scripts for this;
+run each from the factory root, `--dry-run` first, on a clean git tree:
+
+1. `node <lib-factory repo>/scripts/migrate-conveyor.js`: a `lib-factory:move_files` step 0
+   becomes `"conveyor": { "from": … }`.
+2. `node <lib-factory repo>/scripts/migrate-to-stations.js`: `src/steps/` becomes
+   `src/stations/`, `defineStep` becomes `defineStation`, each station file's `steps` becomes
+   its `config`, and `src/index.js` discovers stations. A step two stations share moves to
+   `src/shared/`. It lists what it couldn't rewrite; fix those by hand.
+
+The second script needs every station to have exactly one step. A station with several is
+merged into one handler first (or split into stations on the line): that changes the line,
+so plan it with the user ([name-map.md](name-map.md#steps-become-stations)).
+
 Then switch every trigger off in the station files: `schedule_enabled: false` and
 `watch_enabled: false` on every station. Each line's flags come back when it moves.
 
@@ -102,11 +118,12 @@ Then switch every trigger off in the station files: `schedule_enabled: false` an
 - `npm install`, then `npm test` and `npm run typecheck`. Run both in the worker repo first
   and compare: tests that already failed there may fail here, and the typecheck may have
   fewer errors (lib-factory fixed some JSDoc types), but nothing new may appear.
-- `npx factory steps list` loads every step. Run one read-only step locally if there is one
-  (`npx factory steps run <slug> --station <CODE>`).
+- `npx factory stations list` loads every station. Run one read-only station locally if
+  there is one (`npx factory stations run <CODE>`).
 - Push the lines and stations the plan covers, one by one so lines from other repos aren't
-  touched: `al-orc lines push <CODE>` and `al-orc stations push <file> --force` (keeps ids,
-  so `dependencies` still resolve).
+  touched: `al-orc lines push <CODE>` and `al-orc stations push <CODE> --force` (keeps ids,
+  so `dependencies` still resolve). The Orchestrator refuses a station file that still has
+  `steps`.
 - Confirm with `al-orc stations list` that every pushed station shows schedule and watch off.
 - Commit and push the repo.
 

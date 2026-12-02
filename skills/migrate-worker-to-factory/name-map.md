@@ -1,7 +1,7 @@
 # Name map: worker repo → factory repo
 
 What changes between a repo on `@fob/lib-worker` 0.35.0 and one on
-`@assemblyline/lib-factory` 0.1.0. `scripts/apply-renames.sh` does the rows marked
+`@assemblyline/lib-factory` 0.43.0. `scripts/apply-renames.sh` does the rows marked
 **script**; the rest need a look.
 
 ## In the repo
@@ -9,16 +9,17 @@ What changes between a repo on `@fob/lib-worker` 0.35.0 and one on
 | Where | Worker | Factory | |
 |---|---|---|---|
 | `package.json` name | `worker-<name>` | `factory-<name>` | script |
-| `package.json` dependency | `"@fob/lib-worker": "github:finopsbricks/lib-worker#v0.35.0"` | `"@assemblyline/lib-factory": "github:assemblyline-sh/lib-factory#v0.2.0"` | script |
+| `package.json` dependency | `"@fob/lib-worker": "github:finopsbricks/lib-worker#v0.35.0"` | `"@assemblyline/lib-factory": "github:assemblyline-sh/lib-factory#v0.43.0"` | script |
 | Imports | `from '@fob/lib-worker'` | `from '@assemblyline/lib-factory'` | script |
-| Entry point | `startWorker({ getHandler, callerUrl })` | `startFactory({ getHandler, callerUrl })` | script |
+| Entry point | `startWorker({ getHandler, callerUrl })` | `startFactory({ stations, callerUrl })`, with `stations` from `discoverStations(new URL('./stations', import.meta.url))` | script: `apply-renames.sh` renames the call, `migrate-to-stations.js` the rest |
 | Env | `WORKER_LOCATION` | `FACTORY_LOCATION` | script (`.env.example`, `src/`, `scripts/`, `tests/`) |
+| Steps | `src/steps/<CODE>__<name>/<CODE>_01_<name>.js`, `defineStep({ slug, … })`; station file `steps: [{ slug, config }]` | `src/stations/<CODE>__<name>/station.js`, `defineStation({ code, configSchema, execute })`; station file `config: { … }` | script: `node <lib-factory repo>/scripts/migrate-to-stations.js` ([below](#steps-become-stations)) |
 | Conveyor in station files | a `lib-worker:move_files` step 0 (`source_bin`, or a `moves` array) | `"conveyor": { "from": "<source_bin>" }` (a list for `moves`), and the step dropped | script: `apply-renames.sh`, then `node <lib-factory repo>/scripts/migrate-conveyor.js` |
 | Repo pointer | `.orchestrator/worker.json` | `.orchestrator/factory.json` (`orchestrator_url`, `org`) | script |
 | Env, unchanged | `ORCHESTRATOR_URL`, `ORCHESTRATOR_API_KEY`, `ORCHESTRATOR_API_SECRET`, `POLL_INTERVAL_MS` | same | |
 | Layout, unchanged | `.orchestrator/{lines,stations}`, `temp/stations/<ST>/<bin>/`, `pointer.json`, `log.jsonl` | same | |
 | Station libraries, unchanged | `@fob/lib-worker-ai`, `@fob/lib-worker-email`, `@fob/lib-worker-google`, `@fob/stm` | same: none of them imports lib-worker | |
-| CLIs | `fob-worker`, `fob-orc` | `fob-orc` → `al-orc` (same commands). `fob-worker steps …` → `npx factory steps …` (ships with lib-factory); `fob-worker lines/stations/workpieces/procs …` → `al-control … -f .` | docs: by hand |
+| CLIs | `fob-worker`, `fob-orc` | `fob-orc` → `al-orc` (same commands). `fob-worker steps run <slug>` → `npx factory stations run <CODE>` (ships with lib-factory); `fob-worker lines/stations/workpieces/procs …` → `al-control … -f .` | docs: by hand |
 | CLI config | `~/.fob/fob-orc/config.yml` | `~/.al/al-orc/config.yml` | |
 
 ## Removed from the runtime
@@ -31,19 +32,48 @@ Search for each; the script reports hits but doesn't change them.
 | `runProcess()` | `al-orc stations run <id>`, or `POST /api/v1/stations/:id/run` |
 | `work_record.item_snapshot` | Neither orchestrator sends it any more. Stations that read it were already broken; leave them out of the plan, or cast to keep the typecheck green: `/** @type {any} */ (work_record).item_snapshot` |
 | `validateEnv(options)` | Nothing: `startFactory()` validates the env. Drop the call. |
-| `renderTemplate(name, data)` and `src/templates/` | `renderLocal(import.meta.url, './name.md', data)`, with the template moved next to the step that uses it |
-| `{{env.X}}` in a station's step config | Read `process.env.X` in the step's code, and drop the field from the config and the schema |
-| `{{step_slug.field}}` in a station's step config | Sent as a literal now. Pass the data through a file in the workpiece folder, or merge the two steps. Plan it with the user. |
+| `renderTemplate(name, data)` and `src/templates/` | `renderLocal(import.meta.url, './name.md', data)`, with the template moved next to the `station.js` that uses it |
+| `{{env.X}}` in a station's step config | Read `process.env.X` in the station's code, and drop the field from the config and the schema |
+| `{{step_slug.field}}` in a station's step config | Gone with steps. Pass the data through a file in the workpiece folder, or merge the two steps into one handler. Plan it with the user. |
 | `clearTemp(work_record_id)` | Nothing: the lib never deletes `temp/work_records/`. Drop the call. |
-| `.orchestrator/scenarios/` and `steps run --scenario <name>` | `npx factory steps run <slug> --station <CODE> --set key=value` (repeatable). Each scenario usually flips one or two keys (`dry_run`, `batch_size`): note the `--set` line in the line's doc, then delete the folder. |
+| `.orchestrator/scenarios/` and `steps run --scenario <name>` | `npx factory stations run <CODE> --set key=value` (repeatable). Each scenario usually flips one or two keys (`dry_run`, `batch_size`): note the `--set` line in the line's doc, then delete the folder. |
 | `al-orc stations run <id> --key=value`, station scenarios (`.orchestrator/scenarios/stations/`) | `al-orc stations run <id> --set key=value` |
-| `moveFilesStep` registered in `src/index.js` | Nothing: drop the import and the `[moveFilesStep.slug]` line. Since lib-factory 0.40 a station file that still has the step stops the session at boot, and the Orchestrator refuses it on push. |
+| `moveFilesStep` registered in `src/index.js` | Nothing: drop the import and the `[moveFilesStep.slug]` line. The station file's `conveyor.from` does the move. |
+| `defineStep`, `createHandler`, `discoverSteps`, `createGetHandler`, `getHandler`, `step_outputs`, `context.step` | `defineStation`, `createStationHandler` (for tests), `discoverStations`. A station reads only its own config; data from earlier work comes through the workpiece folder. `migrate-to-stations.js` rewrites the common cases. |
+| `attachDocument(id, title, content, step.slug)`, `attachFile(…, step.slug)` | The same calls without the slug (`migrate-to-stations.js` drops it) |
 | `resolveConfig`, `getStepHandler`, `isStepDefinition`, `moveWorkpieces`, `isWorkpieceDir`, `workRecordDir`, `cleanupOrphanedDoing`, `startIntakeWatcher`, `runStepLocally`, `isLocalRun` | No longer exported. `startBinWatcher()` starts the intake watcher; `workRecordFile()` replaces `workRecordDir()`. |
+
+## Steps become stations
+
+A worker station runs a list of steps, each a `defineStep()` handler, sharing `step_outputs`
+in one work record. A factory station has one handler and one config, and its run's work
+record keeps `config_snapshot` and `output`. `migrate-to-stations.js`, run from the factory
+root (`--dry-run` first, on a clean git tree), does the move for a station with exactly one
+step:
+
+- `git mv src/steps/<CODE>__<name>/<step file>` to `src/stations/<CODE>__<name>/station.js`;
+  `defineStep({ slug, name, description, inputSchema, outputSchema, execute })` becomes
+  `defineStation({ code, configSchema, execute })`.
+- A step two stations share (one per line) moves to `src/shared/<folder>/handler.js`, and each
+  station's `station.js` wraps it.
+- The station file's `steps` becomes `config`; `src/index.js` discovers stations; a `step`
+  npm script becomes `station`; relative imports and the slug argument of the attach calls are
+  rewritten.
+
+It refuses a station with more than one step. Merge them into one handler first (steps that
+handed data on through `step_outputs` now call each other as functions, or pass it through
+the workpiece folder), or split the station into several on the line. Either changes the
+line: plan it with the user. A station must be safe to rerun: a retry or a redo runs its
+handler again from the start.
+
+The script's header lists what it rewrites; anything else it prints at the end, to fix by
+hand. Push the stations afterwards (`al-orc stations push <CODE>`): the Orchestrator refuses
+a station file that still has `steps`.
 
 ## Words in docs and comments
 
 The running process is a **factory session**, the repo is a **factory**, a **station** was
-once a *process*. "Worker" names nothing in Assembly Line (on assemblyline.sh a worker is a
+once a *process*, and a station's handler was once a *step*. "Worker" names nothing in Assembly Line (on assemblyline.sh a worker is a
 person). Rewrite README, CLAUDE.md and comments by hand. Leave decision records and finished
 WIP history as they are, apart from commands someone might copy.
 
@@ -53,7 +83,7 @@ Check `@fob/lib-worker` in the worker's `package.json`. Below 0.35.0, these also
 the lib-worker changelog):
 
 - **Below 0.35.0:** nothing breaking. 0.35.0 added the intake watch (`watch_path` on a
-  line-head's step 0).
+  line-head's step 0; on a factory station, `config.watch_path`).
 - **Below 0.34.0:** bins move workpieces only: a workpiece is a folder holding a
   `pointer.json`, and loose files are left alone. `move_files` lost its files mode: `mode:
   "files"`, `pattern` and `recursive` now fail the step. `splitBundlesStep`

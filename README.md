@@ -1,7 +1,7 @@
 # Assembly Line skills
 
 Skills for Claude Code that design, build, debug and migrate [Assembly Line](https://assemblyline.sh)
-factories: the lines, stations and steps that run your repeatable work.
+factories: the lines and stations that run your repeatable work.
 
 ```
 /plugin marketplace add assemblyline-sh/skills
@@ -41,7 +41,7 @@ Grouped by where you are with a line. Each skill is a folder in [`skills/`](skil
 |---|---|---|---|
 | Migrate | [`migrate-worker-to-factory`](skills/migrate-worker-to-factory/SKILL.md) | Converts a FinOpsBricks `worker-*` repo to an Assembly Line `factory-*` repo, then moves its lines live one at a time without running any line on two engines | Available |
 | Design | `design-a-line` | Turns a repeated job into a line: stations, workpieces, bins, triggers | Planned |
-| Build | `build-a-station` | Writes a station's steps, reports and tests | Planned |
+| Build | `build-a-station` | Writes a station's handler, reports and tests | Planned |
 | Run | `run-a-line` | Starts, schedules and watches a line; reads work records | Planned |
 | Debug | `debug-a-line` | Finds why a workpiece failed or a line stalled, and fixes it | Planned |
 
