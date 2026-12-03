@@ -40,7 +40,7 @@ Search for each; the script reports hits but doesn't change them.
 | `al-orc stations run <id> --key=value`, station scenarios (`.orchestrator/scenarios/stations/`) | `al-orc stations run <id> --set key=value` |
 | `moveFilesStep` registered in `src/index.js` | Nothing: drop the import and the `[moveFilesStep.slug]` line. The station file's `conveyor.from` does the move. |
 | `defineStep`, `createHandler`, `discoverSteps`, `createGetHandler`, `getHandler`, `step_outputs`, `context.step` | `defineStation`, `createStationHandler` (for tests), `discoverStations`. A station reads only its own config; data from earlier work comes through the workpiece folder. `migrate-to-stations.js` rewrites the common cases. |
-| `attachDocument(id, title, content, step.slug)`, `attachFile(…, step.slug)` | The same calls without the slug (`migrate-to-stations.js` drops it) |
+| `attachDocument(id, title, content, step.slug)`, `attachFile(…, step.slug)` | The same calls without the slug (`migrate-to-stations.js` drops it). From 0.46.0, `ctx.attachDocument(title, content)` and `ctx.attachFile(title, filepath)` ([below](#station-code-on-lib-factory-0460)) |
 | `resolveConfig`, `getStepHandler`, `isStepDefinition`, `moveWorkpieces`, `isWorkpieceDir`, `workRecordDir`, `cleanupOrphanedDoing`, `startIntakeWatcher`, `runStepLocally`, `isLocalRun` | No longer exported. `startBinWatcher()` starts the intake watcher; `workRecordFile()` replaces `workRecordDir()`. |
 
 ## Steps become stations
@@ -69,6 +69,21 @@ handler again from the start.
 The script's header lists what it rewrites; anything else it prints at the end, to fix by
 hand. Push the stations afterwards (`al-orc stations push <CODE>`): the Orchestrator refuses
 a station file that still has `steps`.
+
+## Station code on lib-factory 0.46.0
+
+The migration lands on 0.43.0, and its stations run unchanged up to 0.45. From 0.46.0 a
+station reaches its run through `ctx`, the second argument of `execute`. Rewrite by hand:
+
+| On 0.43.0 | From 0.46.0 |
+|---|---|
+| `import { attachReport, … }`, then `attachReport(work_record.id, content)`; the same for `attachDocument`, `attachFile`, `attachWorkpieces` | `ctx.attachReport(content)`, `ctx.attachDocument(title, content)`, `ctx.attachFile(title, filepath)`, `ctx.attachWorkpieces(workpieces)`: not imported, bound to the run |
+| A loop over `listWorkpieces(bin(CODE, 'input'))` calling `processWorkpiece({ station, workpiece_id, work_record_id, body })`, then `attachWorkpieces` | `const { results, counts } = await ctx.eachWorkpiece(async (wp) => { … })`, with `batch_size` and `concurrency` in the `configSchema`. It reports the workpieces itself. |
+| Renaming a finished workpiece from `output/` into an outcome folder | `fn` returns `{ sub_bin: '<outcome>' }`: it lands in `output/<outcome>/` |
+
+A line-head still reports the workpieces it created, with `ctx.attachWorkpieces({ <id>: 'done' })`.
+The full contract (`wp`, failures, `StopError`) is in lib-factory's README, "Working through
+workpieces".
 
 ## Words in docs and comments
 
