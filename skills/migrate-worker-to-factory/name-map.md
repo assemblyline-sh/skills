@@ -77,13 +77,31 @@ station reaches its run through `ctx`, the second argument of `execute`. Rewrite
 
 | On 0.43.0 | From 0.46.0 |
 |---|---|
-| `import { attachReport, … }`, then `attachReport(work_record.id, content)`; the same for `attachDocument`, `attachFile`, `attachWorkpieces` | `ctx.attachReport(content)`, `ctx.attachDocument(title, content)`, `ctx.attachFile(title, filepath)`, `ctx.attachWorkpieces(workpieces)`: not imported, bound to the run |
+| `import { attachReport, … }`, then `attachReport(work_record.id, content)`; the same for `attachDocument`, `attachFile` | `ctx.attachReport(content)`, `ctx.attachDocument(title, content)`, `ctx.attachFile(title, filepath)`: not imported, bound to the run |
 | A loop over `listWorkpieces(bin(CODE, 'input'))` calling `processWorkpiece({ station, workpiece_id, work_record_id, body })`, then `attachWorkpieces` | `const { results, counts } = await ctx.eachWorkpiece(async (wp) => { … })`, with `batch_size` and `concurrency` in the `configSchema`. It reports the workpieces itself. |
 | Renaming a finished workpiece from `output/` into an outcome folder | `fn` returns `{ sub_bin: '<outcome>' }`: it lands in `output/<outcome>/` |
 
-A line-head still reports the workpieces it created, with `ctx.attachWorkpieces({ <id>: 'done' })`.
-The full contract (`wp`, failures, `StopError`) is in lib-factory's README, "Working through
-workpieces".
+From 0.47.0 a line-head creates its workpieces with `ctx.seed`, and the lib keeps its registry
+(0.48.0 removes `ctx.attachWorkpieces`):
+
+| Before 0.47.0 | From 0.47.0 |
+|---|---|
+| Read `intake-registry.jsonl`, skip ids seen, write the folder and `pointer.json` in `output/`, append to the registry, `logEvent(…, 'workpiece_created')`, `ctx.attachWorkpieces({ <id>: 'done' })` | `await ctx.seed({ dedup_key, workpiece_prefix \| workpiece_id, pointer }, async (wp) => { …write files… })`; return `{ skip: '<reason>' }` for a unit it won't take |
+| A watermark file (`watermark.json`) | `ctx.cursor.get()` / `ctx.cursor.set(value)`, in `cursor.json` |
+| Registry lines with the source's key and copies of the pointer | `{ workpiece_id, dedup_key, seeded_at }` (plus `reason` on a skip) |
+
+Rewrite the copied registry before the line head's first run here, building `dedup_key` exactly
+as the new code does, or it takes everything in again:
+
+```bash
+cd temp/stations/<HEAD> && mv intake-registry.jsonl intake-registry.jsonl.bak
+jq -c '{workpiece_id: (.workpiece_id // null), dedup_key: (.message_id | tostring), seeded_at}
+  + (if .workpiece_id == null then {reason: (.reason // "skipped")} else {} end)' \
+  intake-registry.jsonl.bak > intake-registry.jsonl
+```
+
+The full contract (`wp`, failures, `StopError`, `ctx.seed`) is in lib-factory's README,
+"Working through workpieces" and "Creating workpieces".
 
 ## Words in docs and comments
 

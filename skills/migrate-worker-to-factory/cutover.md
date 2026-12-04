@@ -56,7 +56,8 @@ sweep. The worker had the same settings, so they normally match.
 2. **Wait for idle.** `fob-orc work-records list --station <ST> --limit 1` for each station
    shows nothing running, and the worker's `temp/stations/<ST>/doing` and `input` are empty.
 3. **Carry the state.** `cp -a <worker>/temp/stations/<ST> <factory>/temp/stations/` for every
-   station of the line. Compare registry line counts before and after.
+   station of the line. Compare registry line counts before and after; a line head's registry is rewritten to
+   the `dedup_key` lines (`name-map.md`) before it runs here.
 4. **Switch it on here.** In the factory repo, set the line's flags back to what the worker
    had, then `al-orc stations push <file>` for each, commit and push. On the machine,
    `git pull` and `pm2 restart factory-<name>`: watches are read from the station files when
@@ -80,7 +81,8 @@ the user accepts a pause of a few minutes. It replaces steps 1–4 above for all
    worker: `pm2 stop worker-<name> && pm2 save`. With the worker stopped, its bin watches
    can't fire either.
 3. Copy the whole folder: `cp -a <worker>/temp/stations/. <factory>/temp/stations/`. Compare
-   registry line counts and any watermark files.
+   registry line counts and any `cursor.json` (a worker's `watermark.json` becomes the line
+   head's `cursor.json`).
 4. Switch every line's flags on in the factory, push the stations, commit, pull on the machine
    and restart the factory session.
 
