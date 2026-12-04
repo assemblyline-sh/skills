@@ -1,7 +1,7 @@
 # Name map: worker repo → factory repo
 
 What changes between a repo on `@fob/lib-worker` 0.35.0 and one on
-`@assemblyline/lib-factory` 0.43.0. `scripts/apply-renames.sh` does the rows marked
+`@assemblyline/lib-factory` 0.51.2. `scripts/apply-renames.sh` does the rows marked
 **script**; the rest need a look.
 
 ## In the repo
@@ -9,17 +9,21 @@ What changes between a repo on `@fob/lib-worker` 0.35.0 and one on
 | Where | Worker | Factory | |
 |---|---|---|---|
 | `package.json` name | `worker-<name>` | `factory-<name>` | script |
-| `package.json` dependency | `"@fob/lib-worker": "github:finopsbricks/lib-worker#v0.35.0"` | `"@assemblyline/lib-factory": "github:assemblyline-sh/lib-factory#v0.43.0"` | script |
+| `package.json` dependency | `"@fob/lib-worker": "github:finopsbricks/lib-worker#v0.35.0"` | `"@assemblyline/lib-factory": "github:assemblyline-sh/lib-factory#v0.51.1"` | script |
 | Imports | `from '@fob/lib-worker'` | `from '@assemblyline/lib-factory'` | script |
 | Entry point | `startWorker({ getHandler, callerUrl })` | `startFactory({ stations, callerUrl })`, with `stations` from `discoverStations(new URL('./stations', import.meta.url))` | script: `apply-renames.sh` renames the call, `migrate-to-stations.js` the rest |
 | Env | `WORKER_LOCATION` | `FACTORY_LOCATION` | script (`.env.example`, `src/`, `scripts/`, `tests/`) |
 | Steps | `src/steps/<CODE>__<name>/<CODE>_01_<name>.js`, `defineStep({ slug, … })`; station file `steps: [{ slug, config }]` | `src/stations/<CODE>__<name>/station.js`, `defineStation({ code, configSchema, execute })`; station file `config: { … }` | script: `node <lib-factory repo>/scripts/migrate-to-stations.js` ([below](#steps-become-stations)) |
 | Conveyor in station files | a `lib-worker:move_files` step 0 (`source_bin`, or a `moves` array) | `"conveyor": { "from": "<source_bin>" }` (a list for `moves`), and the step dropped | script: `apply-renames.sh`, then `node <lib-factory repo>/scripts/migrate-conveyor.js` |
-| Repo pointer | `.orchestrator/worker.json` | `.orchestrator/factory.json` (`orchestrator_url`, `org`) | script |
+| Definitions | `.orchestrator/lines/*.json`, `.orchestrator/stations/*.json`, committed and pushed with `fob-orc … push` | None in the repo: the orchestrator holds every line and station. `al-orc lines create`/`stations create`/`stations edit`, or `al-orc lines import` of an export file | script: `build-definitions.sh` writes the import files and edit commands; you run them |
+| Generated file | `.orchestrator/worker.json` (repo pointer, committed) | `.orchestrator/factory.json`, written by the factory session at start; `.orchestrator/` is gitignored | script removes `worker.json`; `.gitignore` by hand |
+| Station field | `watch_enabled` | `auto_drain_enabled`: the session runs the station whenever work waits in its `input/` (a line head: its `config.watch_path`) | script: `build-definitions.sh` |
+| Station field | `dependencies` (station ids) | Gone: a station's upstream is only `conveyor.from` | script: dropped by `build-definitions.sh` |
+| A definition change | edit the file, push, commit | `al-orc stations edit <CODE> …`; restart the factory session when al-orc warns | |
 | Env, unchanged | `ORCHESTRATOR_URL`, `ORCHESTRATOR_API_KEY`, `ORCHESTRATOR_API_SECRET`, `POLL_INTERVAL_MS` | same | |
-| Layout, unchanged | `.orchestrator/{lines,stations}`, `temp/stations/<ST>/<bin>/`, `pointer.json`, `log.jsonl` | same | |
+| Layout, unchanged | `temp/stations/<ST>/<bin>/`, `pointer.json`, `log.jsonl` | same | |
 | Station libraries, unchanged | `@fob/lib-worker-ai`, `@fob/lib-worker-email`, `@fob/lib-worker-google`, `@fob/stm` | same: none of them imports lib-worker | |
-| CLIs | `fob-worker`, `fob-orc` | `fob-orc` → `al-orc` (same commands). `fob-worker steps run <slug>` → `npx factory stations run <CODE>` (ships with lib-factory); `fob-worker lines/stations/workpieces/procs …` → `al-control … -f .` | docs: by hand |
+| CLIs | `fob-worker`, `fob-orc` | `fob-orc` → `al-orc`: the same `run`, `list`, `show` and work-record commands; no `push` or `pull` (al-orc 0.11), `create`, `edit`, `export` and `import` instead. `fob-worker steps run <slug>` → `npx factory stations run <CODE>` (ships with lib-factory); `fob-worker lines/stations/workpieces/procs …` → `al-control … -f .` | docs: by hand |
 | CLI config | `~/.fob/fob-orc/config.yml` | `~/.al/al-orc/config.yml` | |
 
 ## Removed from the runtime
@@ -40,7 +44,7 @@ Search for each; the script reports hits but doesn't change them.
 | `al-orc stations run <id> --key=value`, station scenarios (`.orchestrator/scenarios/stations/`) | `al-orc stations run <id> --set key=value` |
 | `moveFilesStep` registered in `src/index.js` | Nothing: drop the import and the `[moveFilesStep.slug]` line. The station file's `conveyor.from` does the move. |
 | `defineStep`, `createHandler`, `discoverSteps`, `createGetHandler`, `getHandler`, `step_outputs`, `context.step` | `defineStation`, `createStationHandler` (for tests), `discoverStations`. A station reads only its own config; data from earlier work comes through the workpiece folder. `migrate-to-stations.js` rewrites the common cases. |
-| `attachDocument(id, title, content, step.slug)`, `attachFile(…, step.slug)` | The same calls without the slug (`migrate-to-stations.js` drops it). From 0.46.0, `ctx.attachDocument(title, content)` and `ctx.attachFile(title, filepath)` ([below](#station-code-on-lib-factory-0460)) |
+| `attachDocument(id, title, content, step.slug)`, `attachFile(…, step.slug)` | `ctx.attachDocument(title, content)` and `ctx.attachFile(title, filepath)`, bound to the run (`migrate-to-stations.js` drops the slug; the rest is by hand, [below](#station-code-on-lib-factory-051)) |
 | `resolveConfig`, `getStepHandler`, `isStepDefinition`, `moveWorkpieces`, `isWorkpieceDir`, `workRecordDir`, `cleanupOrphanedDoing`, `startIntakeWatcher`, `runStepLocally`, `isLocalRun` | No longer exported. `startBinWatcher()` starts the intake watcher; `workRecordFile()` replaces `workRecordDir()`. |
 
 ## Steps become stations
@@ -67,15 +71,15 @@ line: plan it with the user. A station must be safe to rerun: a retry or a redo 
 handler again from the start.
 
 The script's header lists what it rewrites; anything else it prints at the end, to fix by
-hand. Push the stations afterwards (`al-orc stations push <CODE>`): the Orchestrator refuses
-a station file that still has `steps`.
+hand. `build-definitions.sh` refuses a station file that still has `steps`.
 
-## Station code on lib-factory 0.46.0
+## Station code on lib-factory 0.51
 
-The migration lands on 0.43.0, and its stations run unchanged up to 0.45. From 0.46.0 a
-station reaches its run through `ctx`, the second argument of `execute`. Rewrite by hand:
+`migrate-to-stations.js` leaves station code in the 0.43 shape; the migration lands on 0.51.2,
+where that shape no longer runs. A station reaches its run through `ctx`, the second argument
+of `execute` (from 0.46.0). Rewrite by hand:
 
-| On 0.43.0 | From 0.46.0 |
+| As the script leaves it (0.43) | From 0.46.0 |
 |---|---|
 | `import { attachReport, … }`, then `attachReport(work_record.id, content)`; the same for `attachDocument`, `attachFile` | `ctx.attachReport(content)`, `ctx.attachDocument(title, content)`, `ctx.attachFile(title, filepath)`: not imported, bound to the run |
 | A loop over `listWorkpieces(bin(CODE, 'input'))` calling `processWorkpiece({ station, workpiece_id, work_record_id, body })`, then `attachWorkpieces` | `const { results, counts } = await ctx.eachWorkpiece(async (wp) => { … })`, with `batch_size` and `concurrency` in the `configSchema`. It reports the workpieces itself. |
@@ -124,7 +128,8 @@ the lib-worker changelog):
   `moveFiles()` is gone: the conveyor moves workpieces. A line that
   still moves loose files has to move to workpiece folders first. That's a change to the
   line, so plan it with the user before the migration.
-- **Below 0.33.0:** the bin watcher finds its stations through their **line**: it reads
-  `.orchestrator/lines/*.json`, keeps lines whose `location` matches the session's location,
-  and watches their stations. Station files lose `location` and must carry `line`. Pull the
-  lines (`al-orc lines pull --all`) and check every station file has a `line`.
+- **Below 0.33.0:** stations carry `location`, and the repo has no `.orchestrator/lines/`.
+  On Assembly Line a line owns the location and every station is on a line.
+  `build-definitions.sh` needs both: in the copy, write one `.orchestrator/lines/<CODE>.json`
+  per line (`{ "code", "name", "location" }`, from `fob-orc lines list`) and add `line` to
+  each station file.

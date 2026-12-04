@@ -1,5 +1,8 @@
 #!/usr/bin/env bash
 # Survey a worker repo before migrating it to a factory. Read-only; prints no secret values.
+# Reads the worker's own files as input, in the worker's terms: its .orchestrator/ station files
+# (steps, watch_enabled, dependencies). The factory keeps none of these: its definitions live
+# in the Orchestrator.
 #
 #   scan-worker.sh <worker-dir>
 set -euo pipefail
@@ -65,15 +68,15 @@ node -e '
     if (steps.some((s) => s && s.endsWith(":move_files"))) flags.push("move_files step -> conveyor.from (lib-factory 0.40)");
     const handlers = steps.filter((s) => !(s && s.endsWith(":move_files"))).length;
     if (handlers > 1) flags.push(`${handlers} steps -> merge to one handler (lib-factory 0.43)`);
+    if ((j.dependencies || []).length) flags.push("dependencies -> dropped; upstream is conveyor.from only");
     if (!j.line) flags.push("no line");
     console.log(`  ${(j.short_code || f).padEnd(10)} line=${(j.line || "-").padEnd(8)} ${trig}${flags.length ? "  [" + flags.join(", ") + "]" : ""}`);
   }
 '
 
 section "Repo pointer"
-for f in .orchestrator/worker.json .orchestrator/factory.json; do
-  if [[ -f $f ]]; then echo "$f:"; cat "$f"; echo; fi
-done
+if [[ -f .orchestrator/worker.json ]]; then echo ".orchestrator/worker.json:"; cat .orchestrator/worker.json; echo; fi
+echo "(the factory has none: its session writes .orchestrator/factory.json, gitignored)"
 
 section "Env key names (values not shown)"
 for f in .env.example .env; do

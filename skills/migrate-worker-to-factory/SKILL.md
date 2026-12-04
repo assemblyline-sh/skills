@@ -13,16 +13,24 @@ renamed: it keeps running on FinOpsBricks until each of its lines has moved.
 The migration has two halves, and they're done at different speeds:
 
 1. **Convert the code** (phases 1–4): a copy of the repo with the renames applied, tested,
-   with every trigger off. Nothing runs yet. This can be done in one sitting.
+   and its lines and stations defined in the Assembly Line orchestrator with every trigger
+   off. Nothing runs yet. This can be done in one sitting.
 2. **Move the lines** (phases 5–7): one line at a time, switch it off on FinOpsBricks, carry
    its state across, switch it on here, watch it run. Spread over hours or days.
+
+A worker commits its definitions as `.orchestrator/lines/` and `.orchestrator/stations/` files
+and pushes them with `fob-orc`. A factory has none: the Assembly Line orchestrator holds the
+only copy of every line and station, changed with `al-orc` or its UI, and the factory session
+reads its location's at start (lib-factory 0.50+). The worker's files are the migration's input,
+never part of the factory.
 
 ## Ground rules
 
 - **One engine per line.** Before a line's triggers go on here, they are off on FinOpsBricks
   and its in-flight work has finished.
-- **Ask before anything outside the new repo:** creating the GitHub repo, pushing station
-  files, switching FinOpsBricks schedules off, stopping or starting processes on a machine.
+- **Ask before anything outside the new repo:** creating the GitHub repo, creating or
+  changing lines and stations in the orchestrator, switching FinOpsBricks schedules off,
+  stopping or starting processes on a machine.
   Show what you will change and wait for a yes.
 - **Never print secrets.** Read `.env` files by key name only (`grep -E '^[A-Z_]+=' .env |
   cut -d= -f1`). Copy them whole with `cp`, edit with `sed` on the line you mean, and never
@@ -36,12 +44,12 @@ The migration has two halves, and they're done at different speeds:
 
 Check these and stop if one fails; the fix is in [troubleshooting.md](troubleshooting.md).
 
-- `al-orc` is installed. `al-orc status` shows the right org on the Assembly
-  Line orchestrator. If the org was imported from FinOpsBricks, the worker's existing API key
-  works there: copy its profile from `~/.fob/fob-orc/config.yml` with the URL changed
-  ([cutover.md](cutover.md#cli-profiles)).
-- `al-orc stations list` shows the worker's stations. Imported stations arrive with
-  schedules off.
+- `al-orc` 0.11 or later is installed (`al-orc --version`). `al-orc status` shows the right
+  org on the Assembly Line orchestrator. If the org was imported from FinOpsBricks, the
+  worker's existing API key works there ([cutover.md](cutover.md#cli-profiles)).
+- Note whether `al-orc lines list` already shows the worker's lines. An org imported from
+  FinOpsBricks brings its lines and stations, with schedules off; phase 4 then updates them.
+  Otherwise phase 4 creates them.
 - You know which machine runs the worker today and how (usually pm2), and you can reach it.
 
 ## Phase 1: Survey
@@ -86,13 +94,13 @@ Line fork of the worker, and that the `finopsbricks` remote is never pushed to.
 
 ## Phase 3: Convert the code
 
-From the new repo's root, run `scripts/apply-renames.sh factory-<name> <org>` (the org as
-in `.orchestrator/worker.json`), then go through
+From the new repo's root, run `scripts/apply-renames.sh factory-<name>` (it installs
+lib-factory `v0.51.2`; a second argument picks another tag), then go through
 [name-map.md](name-map.md) for what the script can't decide: docs and comments that say
 "worker", `item_snapshot` reads, removed APIs, and older-version changes. The script also
-replaces `.orchestrator/worker.json` with `.orchestrator/factory.json`, pointing at the
-Assembly Line orchestrator. The `@fob/*` station libraries (`lib-worker-ai`, `-email`, `-google`,
-`@fob/stm`) stay: they don't import lib-worker.
+removes `.orchestrator/worker.json`: the factory session writes `.orchestrator/factory.json`
+itself. The `@fob/*` station libraries (`lib-worker-ai`, `-email`, `-google`, `@fob/stm`)
+stay: they don't import lib-worker.
 
 Then move the steps to stations. A worker station runs a list of steps; a factory station
 has one handler, `src/stations/<CODE>__<name>/station.js`, and one `config`. lib-factory's
@@ -110,21 +118,33 @@ The second script needs every station to have exactly one step. A station with s
 merged into one handler first (or split into stations on the line): that changes the line,
 so plan it with the user ([name-map.md](name-map.md#steps-become-stations)).
 
-Then switch every trigger off in the station files: `schedule_enabled: false` and
-`watch_enabled: false` on every station. Each line's flags come back when it moves.
+The scripts write station code for lib-factory 0.43; the factory runs 0.51. Rewrite each
+station to reach its run through `ctx` and a line head to create workpieces with `ctx.seed`
+([name-map.md](name-map.md#station-code-on-lib-factory-051)).
 
-## Phase 4: Verify, then push definitions
+## Phase 4: Verify, then define the lines in the orchestrator
 
 - `npm install`, then `npm test` and `npm run typecheck`. Run both in the worker repo first
   and compare: tests that already failed there may fail here, and the typecheck may have
   fewer errors (lib-factory fixed some JSDoc types), but nothing new may appear.
-- `npx factory stations list` loads every station. Run one read-only station locally if
-  there is one (`npx factory stations run <CODE>`).
-- Push the lines and stations the plan covers, one by one so lines from other repos aren't
-  touched: `al-orc lines push <CODE>` and `al-orc stations push <CODE> --force` (keeps ids,
-  so `dependencies` still resolve). The Orchestrator refuses a station file that still has
-  `steps`.
-- Confirm with `al-orc stations list` that every pushed station shows schedule and watch off.
+- `npx factory stations list` loads every station.
+- Run `scripts/build-definitions.sh`. From the converted station files it writes, per line in
+  the plan, into `temp/al-orc-definitions/`: `<LINE>.json` (an `al-orc lines export` file),
+  `<LINE>.edit.sh` (`al-orc stations edit` commands) and `<LINE>.on.sh` (the worker's
+  triggers). Every station is written with schedule and auto-drain off; `dependencies` and
+  `watch_enabled` are dropped (a station's upstream is only `conveyor.from`;
+  `watch_enabled` is now `auto_drain_enabled`, kept for the cutover in `<LINE>.on.sh`). Copy
+  the `.on.sh` commands into the run plan.
+- Show the user the files, then for each line in the plan: if the orchestrator doesn't have
+  it, `al-orc lines import temp/al-orc-definitions/<LINE>.json`; if it does (imported org),
+  `bash temp/al-orc-definitions/<LINE>.edit.sh`, with `create` for any station it lacks.
+  Lines left out of the plan aren't touched.
+- Confirm with `al-orc stations list` that every station of the plan exists with schedule
+  and auto-drain off. Run one read-only station locally if there is one
+  (`npx factory stations run <CODE>`: it takes its config from the orchestrator).
+- Take the definitions out of the repo: `git rm -r -q .orchestrator`, add `.orchestrator/`
+  to `.gitignore` (the session writes `.orchestrator/factory.json` there), and drop
+  `scenarios` folders and docs that tell anyone to edit or push a station file.
 - Commit and push the repo.
 
 ## Phase 5: Start an idle factory session
@@ -133,7 +153,9 @@ On the machine the worker runs on, ask first, then: clone the factory repo, `npm
 copy the worker's `.env` and change only `ORCHESTRATOR_URL` and `WORKER_LOCATION` →
 `FACTORY_LOCATION`, and start it the way the worker runs (`pm2 start src/index.js --name
 factory-<name>`). The log must show `Session established` and the right location, and the
-bin watcher's warning should list every station as untriggered. Details:
+bin watcher's warning should list every station as untriggered. The session reads its
+location's lines and stations from the orchestrator and writes `.orchestrator/factory.json`.
+Details:
 [cutover.md](cutover.md#start-the-factory-session).
 
 ## Phase 6: Move the lines, one at a time
@@ -151,10 +173,11 @@ for each line in plan order, follow [cutover.md](cutover.md#move-one-line). In s
 3. Copy its `temp/stations/<STATION>/` folders from the worker checkout into the factory
    checkout, intake registries included. Without them the line-head treats everything it
    has ever seen as new.
-4. Switch its triggers on in the factory's station files, push those stations, commit, pull
-   on the machine and restart the factory session (watches are read at start). A schedule
-   switched on after a missed slot runs that slot at once, so switch on just after a slot
-   and expect one immediate run.
+4. Switch its triggers on here: the line's `<LINE>.on.sh` commands from the run plan
+   (`al-orc stations edit <ST> --schedule-enabled true`, `--auto-drain-enabled true`). A
+   schedule takes effect at once; auto-drain after the factory session restarts, which
+   al-orc's warning asks for. A schedule switched on after a missed slot runs that slot at
+   once, so switch on just after a slot and expect one immediate run.
 5. Watch the next scheduled run and start one by hand with `al-orc stations run <HEAD>`. The
    report should show already-captured items skipped, not seeded again.
 

@@ -3,13 +3,15 @@
 # root, after the copy and before any hand edits. Docs, comments and removed APIs are left
 # for you; the script lists what it couldn't decide.
 #
-#   apply-renames.sh <factory-name> <org> [lib-factory tag, default v0.43.0]
+# The station and line files in .orchestrator/ are left in place: lib-factory's migration
+# scripts convert them, and build-definitions.sh turns them into al-orc commands. The factory
+# never reads them; they leave the repo in phase 4.
+#
+#   apply-renames.sh <factory-name> [lib-factory tag, default v0.51.2]
 set -euo pipefail
 
-name="${1:?usage: apply-renames.sh <factory-name> <org> [tag]}"
-org="${2:?usage: apply-renames.sh <factory-name> <org> [tag]}"
-tag="${3:-v0.43.0}"
-url="https://orchestrator.assemblyline.sh"
+name="${1:?usage: apply-renames.sh <factory-name> [tag]}"
+tag="${2:-v0.51.2}"
 
 [[ -f package.json ]] || { echo "Run from the repo root" >&2; exit 1; }
 [[ "$name" == factory-* ]] || { echo "The name should start with factory-" >&2; exit 1; }
@@ -47,21 +49,17 @@ for f in $station_files; do
   echo "station: $f"
 done
 
-# Repo pointer
+# Repo pointer: gone. .orchestrator/factory.json is now written by the factory session at start
+# (generated, gitignored); the org comes from the API key in .env.
 if [[ -f .orchestrator/worker.json ]]; then
-  git mv .orchestrator/worker.json .orchestrator/factory.json 2>/dev/null || mv .orchestrator/worker.json .orchestrator/factory.json
+  git rm -q .orchestrator/worker.json 2>/dev/null || rm .orchestrator/worker.json
+  echo ".orchestrator/worker.json removed"
 fi
-node -e '
-  const fs = require("fs");
-  const [url, org] = process.argv.slice(1);
-  fs.writeFileSync(".orchestrator/factory.json", JSON.stringify({ orchestrator_url: url, org }, null, 2) + "\n");
-' "$url" "$org"
-echo ".orchestrator/factory.json → $url, org $org"
 
 echo
 echo "Left for you (see name-map.md):"
-grep -rnE "findItemByExternalId|createItem|findOrCreateItem|runProcess|item_snapshot|splitBundlesStep|moveFiles\(|validateEnv\([^)]+\)|@fob/lib-worker['\"]" src scripts tests test 2>/dev/null | sed 's/^/  /' || true
+grep -rnE "findItemByExternalId|createItem|findOrCreateItem|runProcess|item_snapshot|splitBundlesStep|moveFiles\(|validateEnv\([^)]+\)|processWorkpiece|attachWorkpieces|\battach(Report|Document|File)\(|@fob/lib-worker['\"]" src scripts tests test 2>/dev/null | sed 's/^/  /' || true
 echo "  docs and comments that say worker: $(grep -rliE '\bworker\b' --include='*.md' . 2>/dev/null | grep -v node_modules | wc -l | tr -d ' ') markdown files"
 echo
-echo "Next: lib-factory's scripts/migrate-conveyor.js and scripts/migrate-to-stations.js (SKILL.md, phase 3),"
-echo "then npm install, npm test, npm run typecheck, npx factory stations list"
+echo "Next: lib-factory's scripts/migrate-conveyor.js and scripts/migrate-to-stations.js, the ctx rewrite"
+echo "(name-map.md), then build-definitions.sh (SKILL.md, phases 3 and 4)"

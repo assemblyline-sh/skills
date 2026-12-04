@@ -4,6 +4,8 @@ Moving lines from the worker on FinOpsBricks to the factory on Assembly Line.
 
 ## CLI profiles
 
+The simplest setup is `al-orc login` (it opens the orchestrator's approve page; add
+`--no-browser` over SSH). When the org was imported and you'd rather reuse the worker's key:
 `al-orc` reads `~/.al/al-orc/config.yml`, the same format as fob-orc's
 `~/.fob/fob-orc/config.yml` (`current_org`, then `orgs.<profile>.{api_url, api_key,
 api_secret}`). When the org was imported from FinOpsBricks, its API keys came with it, so the
@@ -38,9 +40,12 @@ pm2 start src/index.js --name factory-<name> --cwd "$PWD"
 pm2 logs factory-<name> --lines 30 --nostream
 ```
 
-Expect `Session established: <id>` and the right location. A worker and a factory can run
-side by side on one machine at the same location: each orchestrator allows one active
-session per org and location, and they are different orchestrators.
+Expect `Session established: <id>` and the right location. At start the session reads this
+location's lines and stations from the orchestrator and writes them to
+`.orchestrator/factory.json` (gitignored); a fresh clone has no `.orchestrator/` until then.
+A worker and a factory can run side by side on one machine at the same location: each
+orchestrator allows one active session per org and location, and they are different
+orchestrators.
 
 Check the temp pruner before copying old bins: if `TEMP_PRUNER_DRY_RUN` isn't `true` and
 `TEMP_TTL_*` is set, the copied folders may be older than the TTL and get deleted on the next
@@ -58,17 +63,18 @@ sweep. The worker had the same settings, so they normally match.
 3. **Carry the state.** `cp -a <worker>/temp/stations/<ST> <factory>/temp/stations/` for every
    station of the line. Compare registry line counts before and after; a line head's registry is rewritten to
    the `dedup_key` lines (`name-map.md`) before it runs here.
-4. **Switch it on here.** In the factory repo, set the line's flags back to what the worker
-   had, then `al-orc stations push <file>` for each, commit and push. On the machine,
-   `git pull` and `pm2 restart factory-<name>`: watches are read from the station files when
-   the session starts. If a cron slot passed since the station's `last_run_at`, the scheduler
-   runs it within a minute of the push: switching an hourly station on at :29 runs the :00
-   slot straight away. Switch on just after a slot, and treat that first run as the check in
-   step 5.
+4. **Switch it on here.** Run the line's `<LINE>.on.sh` commands from the run plan: they set
+   the flags back to what the worker had (`al-orc stations edit <ST> --schedule-enabled
+   true`, `--auto-drain-enabled true`). Nothing changes in the repo. A schedule takes effect
+   at once; auto-drain is read when the session starts, so when al-orc prints its restart
+   warning, `pm2 restart factory-<name>` on the machine. If a cron slot passed since the
+   station's `last_run_at`, the scheduler runs it within a minute of the change: switching
+   an hourly station on at :29 runs the :00 slot straight away. Switch on just after a slot,
+   and treat that first run as the check in step 5.
 5. **Watch it.** The scheduler runs a station when its cron is due after `last_run_at`, so
    an imported station fires at its next slot. Then start the head by hand with `al-orc
    stations run <HEAD>`. In both reports, items seen before must show as skipped. When a run
-   seeds something new, check that the watched stations downstream pick it up.
+   seeds something new, check that the auto-drain stations downstream pick it up.
 
 ## Move every line at once
 
@@ -83,18 +89,19 @@ the user accepts a pause of a few minutes. It replaces steps 1–4 above for all
 3. Copy the whole folder: `cp -a <worker>/temp/stations/. <factory>/temp/stations/`. Compare
    registry line counts and any `cursor.json` (a worker's `watermark.json` becomes the line
    head's `cursor.json`).
-4. Switch every line's flags on in the factory, push the stations, commit, pull on the machine
-   and restart the factory session.
+4. Switch every line's flags on here (every `<LINE>.on.sh`), then restart the factory
+   session once.
 
 Then watch each line as in step 5. Phase 7's stop is already done; still check nothing else
 of the worker is active on FinOpsBricks.
 
 ## Rollback
 
-For one line: switch its triggers off in the factory (station files, push, restart), copy
-any newer state back to the worker's `temp/`, and switch the schedule back on with
-`fob-orc stations push`. Nothing in the worker repo was deleted, so the worker carries on
-where it was.
+For one line: switch its triggers off here (`al-orc stations edit <ST> --schedule-enabled
+false --auto-drain-enabled false` for each station, then restart the factory session), copy
+any newer state back to the worker's `temp/`, and switch the schedule back on in the worker's
+station files with `fob-orc stations push`. Nothing in the worker repo was deleted, so the
+worker carries on where it was.
 
 ## Stop the worker
 

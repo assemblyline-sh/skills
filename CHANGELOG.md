@@ -7,6 +7,18 @@ All notable changes to this project are documented here. The format follows
 ## [Unreleased]
 
 ### Changed
+- `migrate-worker-to-factory` follows simplify stage 7: the orchestrator holds the only copy
+  of every line and station (lib-factory 0.50+, al-orc 0.11, no `push`/`pull`).
+  - The migration lands on lib-factory `v0.51.2`; the `ctx` and `ctx.seed` rewrite is part of
+    the conversion, not a later step.
+  - New `scripts/build-definitions.sh`: from the converted station files, per line, an
+    `al-orc lines import` file, `al-orc stations edit` commands (for an imported org) and the
+    worker's triggers as `al-orc stations edit` commands for the cutover. Triggers off,
+    `dependencies` dropped, `watch_enabled` becomes `auto_drain_enabled`.
+  - `apply-renames.sh` no longer writes `.orchestrator/factory.json` (the session generates
+    it) and drops its `<org>` argument; the factory repo ends with `.orchestrator/` gitignored.
+  - The cutover switches lines on with `al-orc stations edit` and a session restart, not
+    station files.
 - `migrate-worker-to-factory`, from the first three migrations:
   - The survey checks the worker's git state (uncommitted, untracked, unpushed) and asks to
     compare it with the checkout on the machine that runs the worker.
