@@ -58,7 +58,9 @@ fi
 
 echo
 echo "Left for you (see name-map.md):"
-grep -rnE "findItemByExternalId|createItem|findOrCreateItem|runProcess|item_snapshot|splitBundlesStep|moveFiles\(|validateEnv\([^)]+\)|processWorkpiece|attachWorkpieces|\battach(Report|Document|File)\(|@fob/lib-worker['\"]" src scripts tests test 2>/dev/null | sed 's/^/  /' || true
+grep -rnE "findItemByExternalId|createItem|findOrCreateItem|runProcess|item_snapshot|splitBundlesStep|moveFiles\(|validateEnv\([^)]+\)|processWorkpiece|attachWorkpieces|\battach(Report|Document|File)\(|renderTemplate|initTemplates|clearTemp|moveFilesStep|--scenario|@fob/lib-worker['\"]" src scripts tests test 2>/dev/null | sed 's/^/  /' || true
+grep -HnE "\{\{" .orchestrator/stations/*.json 2>/dev/null | sed 's/^/  /' || true
+if [[ -d .orchestrator/scenarios ]]; then echo "  .orchestrator/scenarios/: replace with --set (name-map.md), then delete"; fi
 echo "  docs and comments that say worker: $(grep -rliE '\bworker\b' --include='*.md' . 2>/dev/null | grep -v node_modules | wc -l | tr -d ' ') markdown files"
 echo
 echo "Next: lib-factory's scripts/migrate-conveyor.js and scripts/migrate-to-stations.js, the ctx rewrite"

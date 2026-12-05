@@ -120,7 +120,7 @@ so plan it with the user ([name-map.md](name-map.md#steps-become-stations)).
 
 The scripts write station code for lib-factory 0.43; the factory runs 0.52. Rewrite each
 station to reach its run through `ctx` and a line head to create workpieces with `ctx.seed`
-([name-map.md](name-map.md#station-code-on-lib-factory-051)).
+([name-map.md](name-map.md#station-code-on-lib-factory-052)).
 
 ## Phase 4: Verify, then define the lines in the orchestrator
 
@@ -181,7 +181,8 @@ for each line in plan order, follow [cutover.md](cutover.md#move-one-line). In s
    al-orc's warning asks for. A schedule switched on after a missed slot runs that slot at
    once, so switch on just after a slot and expect one immediate run.
 5. Watch the next scheduled run and start one by hand with `al-orc stations run <HEAD>`. The
-   report should show already-captured items skipped, not seeded again.
+   report should count already-captured items as `seen`, not seeded again (`skipped` is an
+   item the station turned down with `{ skip: reason }`).
 
 Update the WIP after every line.
 

@@ -13,7 +13,7 @@ Problems met in earlier migrations, and what fixed them.
 | `al-orc lines import` fails because the line exists | The org was imported from FinOpsBricks with its lines | Run `<LINE>.edit.sh` instead, with `create` for a station the orchestrator lacks |
 | `al-orc stations push` or `pull`: unknown command | Removed in al-orc 0.11: the orchestrator holds the only copy | `al-orc stations create` / `edit`, `al-orc lines import` |
 | `.factory/` shows in `git status` | `.factory/` isn't gitignored | Add `.factory/` to `.gitignore`: the runtime's folder (definitions, bins, work records) is never committed |
-| The first run here seeded everything again | The intake registry wasn't copied | Stop the line, delete what it seeded, copy `intake-registry.jsonl` from the worker, run again |
+| The first run here seeded everything again | The intake registry wasn't copied, or was copied but not rewritten to `dedup_key` lines | Stop the line, delete what it seeded, copy `intake-registry.jsonl` from the worker and rewrite it ([name-map.md](name-map.md#station-code-on-lib-factory-052)), run again |
 | A station has lost its tags | `lines import` and `build-definitions.sh` don't carry tags | `al-orc stations edit <ST> --add-tag <tag>`, or accept it. Tags only label stations |
 | `build-definitions.sh`: `Still have steps` | A station file still has `steps` (and maybe the old `move_files` conveyor step) | Run lib-factory's `scripts/migrate-conveyor.js`, then `scripts/migrate-to-stations.js`, from the factory root |
 | A station takes only part of its `input/` per run | Each station caps its own batch (`batch_size` in its config), by design | The session starts it again while `input/` has work; `al-orc stations edit <ST> --set batch_size=<n>` to take more |

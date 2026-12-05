@@ -26,11 +26,16 @@ node -e '
 
 section "lib-worker imports and calls to change"
 # shellcheck disable=SC2086
-grep -rnoE "from '@fob/lib-worker'|startWorker|WORKER_[A-Z_]+|findItemByExternalId|createItem|findOrCreateItem|runProcess|item_snapshot|splitBundlesStep|moveFiles\(|validateEnv\([^)]+\)" $src_dirs 2>/dev/null \
+grep -rnoE "from '@fob/lib-worker'|startWorker|WORKER_[A-Z_]+|findItemByExternalId|createItem|findOrCreateItem|runProcess|item_snapshot|splitBundlesStep|moveFiles\(|validateEnv\([^)]+\)|renderTemplate|initTemplates|clearTemp|moveFilesStep|defineStep|scenarios?" $src_dirs 2>/dev/null \
   | awk -F: '{ print $3 }' | sort | uniq -c | sort -rn || true
 echo "files with hits:"
 # shellcheck disable=SC2086
-grep -rlE "@fob/lib-worker'|startWorker|WORKER_|item_snapshot|runProcess|createItem|findItemByExternalId|splitBundlesStep" $src_dirs 2>/dev/null | sed 's/^/  /' || true
+grep -rlE "@fob/lib-worker'|startWorker|WORKER_|item_snapshot|runProcess|createItem|findItemByExternalId|splitBundlesStep|renderTemplate|initTemplates|clearTemp|moveFilesStep|scenarios?" $src_dirs 2>/dev/null | sed 's/^/  /' || true
+echo "templating in station files ({{env.X}}, {{step.field}}):"
+grep -HoE "\{\{ *env\.[A-Za-z0-9_]+|\{\{ *[A-Za-z0-9_]+\.[A-Za-z0-9_.]+" .orchestrator/stations/*.json 2>/dev/null | sed 's/^/  /' || true
+if [[ -d .orchestrator/scenarios ]]; then
+  echo "scenarios: $(find .orchestrator/scenarios -type f | wc -l | tr -d ' ') files in .orchestrator/scenarios/"
+fi
 
 section "Git state (commit and push before copying)"
 echo "branch: $(git rev-parse --abbrev-ref HEAD 2>/dev/null || echo '(not a git repo)')  head: $(git rev-parse --short HEAD 2>/dev/null || echo -)"
@@ -83,11 +88,14 @@ for f in .env.example .env; do
   if [[ -f $f ]]; then echo "$f: $(grep -E '^[A-Z_][A-Z0-9_]*=' "$f" | cut -d= -f1 | tr '\n' ' ')"; fi
 done
 
-section "Bin state in temp/ (registries and waiting workpieces)"
+section "Bin state in temp/ (registries, watermarks and waiting workpieces)"
 if [[ -d temp/stations ]]; then
   for st in temp/stations/*/; do
     st=${st%/}; name=${st##*/}; out=""
-    if [[ -f $st/intake-registry.jsonl ]]; then out+="registry=$(wc -l < "$st/intake-registry.jsonl" | tr -d ' ') "; fi
+    for r in "$st"/*-registry.jsonl; do
+      if [[ -f $r ]]; then out+="${r##*/}=$(wc -l < "$r" | tr -d ' ') "; fi
+    done
+    if [[ -f $st/watermark.json ]]; then out+="watermark.json "; fi
     for b in input doing output failed; do
       if [[ -d $st/$b ]]; then out+="$b=$(find "$st/$b" -mindepth 1 -maxdepth 1 | wc -l | tr -d ' ') "; fi
     done

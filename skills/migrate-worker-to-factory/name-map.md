@@ -28,7 +28,9 @@ What changes between a repo on `@fob/lib-worker` 0.35.0 and one on
 
 ## Removed from the runtime
 
-Search for each; the script reports hits but doesn't change them.
+`scan-worker.sh` counts each; `apply-renames.sh` lists the lines it leaves for you, except
+`defineStep` and the other step names, which `migrate-to-stations.js` rewrites. Neither
+script changes them.
 
 | Gone | Instead |
 |---|---|
@@ -44,7 +46,7 @@ Search for each; the script reports hits but doesn't change them.
 | `al-orc stations run <id> --key=value`, station scenarios (`.orchestrator/scenarios/stations/`) | `al-orc stations run <id> --set key=value` |
 | `moveFilesStep` registered in `src/index.js` | Nothing: drop the import and the `[moveFilesStep.slug]` line. The station file's `conveyor.from` does the move. |
 | `defineStep`, `createHandler`, `discoverSteps`, `createGetHandler`, `getHandler`, `step_outputs`, `context.step` | `defineStation`, `createStationHandler` (for tests), `discoverStations`. A station reads only its own config; data from earlier work comes through the workpiece folder. `migrate-to-stations.js` rewrites the common cases. |
-| `attachDocument(id, title, content, step.slug)`, `attachFile(…, step.slug)` | `ctx.attachDocument(title, content)` and `ctx.attachFile(title, filepath)`, bound to the run (`migrate-to-stations.js` drops the slug; the rest is by hand, [below](#station-code-on-lib-factory-051)) |
+| `attachDocument(id, title, content, step.slug)`, `attachFile(…, step.slug)` | `ctx.attachDocument(title, content)` and `ctx.attachFile(title, filepath)`, bound to the run (`migrate-to-stations.js` drops the slug; the rest is by hand, [below](#station-code-on-lib-factory-052)) |
 | `resolveConfig`, `getStepHandler`, `isStepDefinition`, `moveWorkpieces`, `isWorkpieceDir`, `workRecordDir`, `cleanupOrphanedDoing`, `startIntakeWatcher`, `runStepLocally`, `isLocalRun` | No longer exported. `startBinWatcher()` starts the intake watcher; `workRecordFile()` replaces `workRecordDir()`. |
 
 ## Steps become stations
@@ -95,11 +97,14 @@ From 0.47.0 a line-head creates its workpieces with `ctx.seed`, and the lib keep
 | Registry lines with the source's key and copies of the pointer | `{ workpiece_id, dedup_key, seeded_at }` (plus `reason` on a skip) |
 
 Rewrite the copied registry before the line head's first run here, building `dedup_key` exactly
-as the new code does, or it takes everything in again:
+as the new code does, or it takes everything in again. `<old key field>` is the field the old
+registry deduplicated on (a message id, a sha256); if its timestamp field isn't `seeded_at`
+(`captured_at`, `created_at`), put that name in place of `.seeded_at`:
 
 ```bash
 cd .factory/stations/<HEAD> && mv intake-registry.jsonl intake-registry.jsonl.bak
-jq -c '{workpiece_id: (.workpiece_id // null), dedup_key: (.message_id | tostring), seeded_at}
+jq -c '{workpiece_id: (.workpiece_id // null), dedup_key: (.<old key field> | tostring),
+  seeded_at: .seeded_at}
   + (if .workpiece_id == null then {reason: (.reason // "skipped")} else {} end)' \
   intake-registry.jsonl.bak > intake-registry.jsonl
 ```

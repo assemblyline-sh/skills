@@ -74,8 +74,9 @@ sweep. The worker had the same settings, so they normally match.
    and treat that first run as the check in step 5.
 5. **Watch it.** The scheduler runs a station when its cron is due after `last_run_at`, so
    an imported station fires at its next slot. Then start the head by hand with `al-orc
-   stations run <HEAD>`. In both reports, items seen before must show as skipped. When a run
-   seeds something new, check that the auto-drain stations downstream pick it up.
+   stations run <HEAD>`. In both reports, items captured before must count as `seen`, not
+   seeded again (`skipped` is an item the station turned down with `{ skip: reason }`). When
+   a run seeds something new, check that the auto-drain stations downstream pick it up.
 
 ## Move every line at once
 

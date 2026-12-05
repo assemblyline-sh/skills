@@ -7,6 +7,13 @@ All notable changes to this project are documented here. The format follows
 ## [Unreleased]
 
 ### Changed
+- `migrate-worker-to-factory`: a line head's report counts items it already captured as
+  `seen` (`skipped` is an item the station turned down). `scan-worker.sh` also counts the
+  removed APIs (`renderTemplate`, `initTemplates`, `clearTemp`, `moveFilesStep`,
+  `defineStep`, `{{ }}` templating, scenarios) and lists every `*-registry.jsonl` and
+  `watermark.json`; `apply-renames.sh` lists the ones it leaves for you. The registry
+  rewrite names the old key field as a placeholder; troubleshooting adds a registry copied
+  but not rewritten.
 - `migrate-worker-to-factory` follows simplify stage 9: a factory's runtime folder is
   `.factory/` (lib-factory 0.52). The worker's `temp/stations/` and `temp/work_records/` are
   copied into the factory's `.factory/stations/` and `.factory/work_records/`; the factory
@@ -34,9 +41,6 @@ All notable changes to this project are documented here. The format follows
     nothing is left behind, backs up, archives the repo and deletes every copy.
   - Troubleshooting: missed-slot runs, transient `Poll error: fetch failed`, code missing
     from the copy, leftover run logs.
-- `migrate-worker-to-factory` installs lib-factory `v0.2.0` and checks steps with
-  `npx factory steps list` (the command ships with lib-factory); `al-factory` is no longer
-  a prerequisite.
 
 ## [0.1.0] - 2026-10-19
 
