@@ -76,7 +76,7 @@ node -e '
 
 section "Repo pointer"
 if [[ -f .orchestrator/worker.json ]]; then echo ".orchestrator/worker.json:"; cat .orchestrator/worker.json; echo; fi
-echo "(the factory has none: its session writes .orchestrator/factory.json, gitignored)"
+echo "(the factory has none: its session writes .factory/factory.json, gitignored)"
 
 section "Env key names (values not shown)"
 for f in .env.example .env; do

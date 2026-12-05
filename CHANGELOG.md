@@ -7,9 +7,14 @@ All notable changes to this project are documented here. The format follows
 ## [Unreleased]
 
 ### Changed
+- `migrate-worker-to-factory` follows simplify stage 9: a factory's runtime folder is
+  `.factory/` (lib-factory 0.52). The worker's `temp/stations/` and `temp/work_records/` are
+  copied into the factory's `.factory/stations/` and `.factory/work_records/`; the factory
+  gitignores `.factory/`; station code reaches its own files through `bin()`. The migration
+  lands on `v0.52.1`.
 - `migrate-worker-to-factory` follows simplify stage 7: the orchestrator holds the only copy
   of every line and station (lib-factory 0.50+, al-orc 0.11, no `push`/`pull`).
-  - The migration lands on lib-factory `v0.51.2`; the `ctx` and `ctx.seed` rewrite is part of
+  - The `ctx` and `ctx.seed` rewrite is part of
     the conversion, not a later step.
   - New `scripts/build-definitions.sh`: from the converted station files, per line, an
     `al-orc lines import` file, `al-orc stations edit` commands (for an imported org) and the

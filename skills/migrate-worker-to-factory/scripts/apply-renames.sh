@@ -7,11 +7,11 @@
 # scripts convert them, and build-definitions.sh turns them into al-orc commands. The factory
 # never reads them; they leave the repo in phase 4.
 #
-#   apply-renames.sh <factory-name> [lib-factory tag, default v0.51.2]
+#   apply-renames.sh <factory-name> [lib-factory tag, default v0.52.1]
 set -euo pipefail
 
 name="${1:?usage: apply-renames.sh <factory-name> [tag]}"
-tag="${2:-v0.51.2}"
+tag="${2:-v0.52.1}"
 
 [[ -f package.json ]] || { echo "Run from the repo root" >&2; exit 1; }
 [[ "$name" == factory-* ]] || { echo "The name should start with factory-" >&2; exit 1; }
@@ -49,7 +49,7 @@ for f in $station_files; do
   echo "station: $f"
 done
 
-# Repo pointer: gone. .orchestrator/factory.json is now written by the factory session at start
+# Repo pointer: gone. .factory/factory.json is now written by the factory session at start
 # (generated, gitignored); the org comes from the API key in .env.
 if [[ -f .orchestrator/worker.json ]]; then
   git rm -q .orchestrator/worker.json 2>/dev/null || rm .orchestrator/worker.json

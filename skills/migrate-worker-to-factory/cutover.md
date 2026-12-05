@@ -42,7 +42,8 @@ pm2 logs factory-<name> --lines 30 --nostream
 
 Expect `Session established: <id>` and the right location. At start the session reads this
 location's lines and stations from the orchestrator and writes them to
-`.orchestrator/factory.json` (gitignored); a fresh clone has no `.orchestrator/` until then.
+`.factory/factory.json` (gitignored, like the rest of `.factory/`); a fresh clone has no
+`.factory/` until then.
 A worker and a factory can run side by side on one machine at the same location: each
 orchestrator allows one active session per org and location, and they are different
 orchestrators.
@@ -60,7 +61,7 @@ sweep. The worker had the same settings, so they normally match.
    watches go idle when nothing new arrives; they don't need a restart.
 2. **Wait for idle.** `fob-orc work-records list --station <ST> --limit 1` for each station
    shows nothing running, and the worker's `temp/stations/<ST>/doing` and `input` are empty.
-3. **Carry the state.** `cp -a <worker>/temp/stations/<ST> <factory>/temp/stations/` for every
+3. **Carry the state.** `mkdir -p <factory>/.factory/stations && cp -a <worker>/temp/stations/<ST> <factory>/.factory/stations/` for every
    station of the line. Compare registry line counts before and after; a line head's registry is rewritten to
    the `dedup_key` lines (`name-map.md`) before it runs here.
 4. **Switch it on here.** Run the line's `<LINE>.on.sh` commands from the run plan: they set
@@ -86,7 +87,7 @@ the user accepts a pause of a few minutes. It replaces steps 1–4 above for all
 2. Wait until every bin is idle (`doing/` and `input/` empty, nothing running), then stop the
    worker: `pm2 stop worker-<name> && pm2 save`. With the worker stopped, its bin watches
    can't fire either.
-3. Copy the whole folder: `cp -a <worker>/temp/stations/. <factory>/temp/stations/`. Compare
+3. Copy the whole folder: `mkdir -p <factory>/.factory/stations && cp -a <worker>/temp/stations/. <factory>/.factory/stations/`. Compare
    registry line counts and any `cursor.json` (a worker's `watermark.json` becomes the line
    head's `cursor.json`).
 4. Switch every line's flags on here (every `<LINE>.on.sh`), then restart the factory
@@ -109,8 +110,8 @@ Only when every line in the plan has moved. List what the worker still has activ
 FinOpsBricks (scheduled or watched stations at its location, recent runs), and show it to
 the user. Then `pm2 stop worker-<name> && pm2 save`, so it stays stopped after a reboot.
 Copy its run logs: `rsync -a --ignore-existing <worker>/temp/work_records/
-<factory>/temp/work_records/` (lib-factory uses the same layout, and imported work records
-keep their ids).
+<factory>/.factory/work_records/` (the same layout inside, and imported work records keep
+their ids).
 
 ## Retire the worker
 

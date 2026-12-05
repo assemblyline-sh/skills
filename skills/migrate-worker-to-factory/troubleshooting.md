@@ -12,7 +12,7 @@ Problems met in earlier migrations, and what fixed them.
 | `npx factory stations run <CODE>` says it is not defined in the orchestrator | The definitions weren't created yet | `build-definitions.sh`, then import or edit (phase 4); or `--empty` |
 | `al-orc lines import` fails because the line exists | The org was imported from FinOpsBricks with its lines | Run `<LINE>.edit.sh` instead, with `create` for a station the orchestrator lacks |
 | `al-orc stations push` or `pull`: unknown command | Removed in al-orc 0.11: the orchestrator holds the only copy | `al-orc stations create` / `edit`, `al-orc lines import` |
-| `.orchestrator/factory.json` shows in `git status` | `.orchestrator/` isn't gitignored | Add `.orchestrator/` to `.gitignore`; the session regenerates the file at start |
+| `.factory/` shows in `git status` | `.factory/` isn't gitignored | Add `.factory/` to `.gitignore`: the runtime's folder (definitions, bins, work records) is never committed |
 | The first run here seeded everything again | The intake registry wasn't copied | Stop the line, delete what it seeded, copy `intake-registry.jsonl` from the worker, run again |
 | A station has lost its tags | `lines import` and `build-definitions.sh` don't carry tags | `al-orc stations edit <ST> --add-tag <tag>`, or accept it. Tags only label stations |
 | `build-definitions.sh`: `Still have steps` | A station file still has `steps` (and maybe the old `move_files` conveyor step) | Run lib-factory's `scripts/migrate-conveyor.js`, then `scripts/migrate-to-stations.js`, from the factory root |
@@ -25,5 +25,5 @@ Problems met in earlier migrations, and what fixed them.
 | The factory copy is missing code the worker runs | The worker's checkout had uncommitted or unpushed changes when it was copied | Commit and push them in the worker, then pull them into the factory repo (`git pull finopsbricks main`) and redo the renames on the new files |
 | Jest aborts with a Watchman `dyld` or socket error | A broken Watchman install, unrelated to the migration | `npm test -- --no-watchman` |
 | Tests fail after the conversion | Compare with the worker repo first: suites that import moved files may already fail there | Only new failures count |
-| The worker folder can't be deleted: the factory lacks `temp/work_records/` | The run logs weren't carried at the stop | `rsync -a --ignore-existing <worker>/temp/work_records/ <factory>/temp/work_records/`, then retire as in cutover.md |
+| The worker folder can't be deleted: the factory lacks `.factory/work_records/` | The run logs weren't carried at the stop | `rsync -a --ignore-existing <worker>/temp/work_records/ <factory>/.factory/work_records/`, then retire as in cutover.md |
 | A secret appeared in the output | A command printed `.env` values | Tell the user, and rotate that key once the migration is done |

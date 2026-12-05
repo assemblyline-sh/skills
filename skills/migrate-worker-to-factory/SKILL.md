@@ -95,10 +95,10 @@ Line fork of the worker, and that the `finopsbricks` remote is never pushed to.
 ## Phase 3: Convert the code
 
 From the new repo's root, run `scripts/apply-renames.sh factory-<name>` (it installs
-lib-factory `v0.51.2`; a second argument picks another tag), then go through
+lib-factory `v0.52.1`; a second argument picks another tag), then go through
 [name-map.md](name-map.md) for what the script can't decide: docs and comments that say
 "worker", `item_snapshot` reads, removed APIs, and older-version changes. The script also
-removes `.orchestrator/worker.json`: the factory session writes `.orchestrator/factory.json`
+removes `.orchestrator/worker.json`: the factory session writes `.factory/factory.json`
 itself. The `@fob/*` station libraries (`lib-worker-ai`, `-email`, `-google`, `@fob/stm`)
 stay: they don't import lib-worker.
 
@@ -118,7 +118,7 @@ The second script needs every station to have exactly one step. A station with s
 merged into one handler first (or split into stations on the line): that changes the line,
 so plan it with the user ([name-map.md](name-map.md#steps-become-stations)).
 
-The scripts write station code for lib-factory 0.43; the factory runs 0.51. Rewrite each
+The scripts write station code for lib-factory 0.43; the factory runs 0.52. Rewrite each
 station to reach its run through `ctx` and a line head to create workpieces with `ctx.seed`
 ([name-map.md](name-map.md#station-code-on-lib-factory-051)).
 
@@ -142,8 +142,9 @@ station to reach its run through `ctx` and a line head to create workpieces with
 - Confirm with `al-orc stations list` that every station of the plan exists with schedule
   and auto-drain off. Run one read-only station locally if there is one
   (`npx factory stations run <CODE>`: it takes its config from the orchestrator).
-- Take the definitions out of the repo: `git rm -r -q .orchestrator`, add `.orchestrator/`
-  to `.gitignore` (the session writes `.orchestrator/factory.json` there), and drop
+- Take the definitions out of the repo: `git rm -r -q .orchestrator`, add `.factory/` to
+  `.gitignore` (the runtime's folder: the session writes `.factory/factory.json`, the bins
+  and the work records there; it isn't committed or synced), and drop
   `scenarios` folders and docs that tell anyone to edit or push a station file.
 - Commit and push the repo.
 
@@ -154,14 +155,15 @@ copy the worker's `.env` and change only `ORCHESTRATOR_URL` and `WORKER_LOCATION
 `FACTORY_LOCATION`, and start it the way the worker runs (`pm2 start src/index.js --name
 factory-<name>`). The log must show `Session established` and the right location, and the
 bin watcher's warning should list every station as untriggered. The session reads its
-location's lines and stations from the orchestrator and writes `.orchestrator/factory.json`.
+location's lines and stations from the orchestrator and writes `.factory/factory.json`.
 Details:
 [cutover.md](cutover.md#start-the-factory-session).
 
 ## Phase 6: Move the lines, one at a time
 
 When every line in the plan moves to this one factory session and the user is fine with a
-short pause, there's a simpler path: stop the worker, copy all of `temp/stations/` at once and
+short pause, there's a simpler path: stop the worker, copy all of its `temp/stations/` into the
+factory's `.factory/stations/` at once and
 switch every line on together ([cutover.md](cutover.md#move-every-line-at-once)). Otherwise,
 for each line in plan order, follow [cutover.md](cutover.md#move-one-line). In short:
 
@@ -171,7 +173,7 @@ for each line in plan order, follow [cutover.md](cutover.md#move-one-line). In s
 2. Wait until it is idle: no running work records for its stations, nothing in its `doing/`
    or `input/` bins.
 3. Copy its `temp/stations/<STATION>/` folders from the worker checkout into the factory
-   checkout, intake registries included. Without them the line-head treats everything it
+   checkout's `.factory/stations/`, intake registries included. Without them the line-head treats everything it
    has ever seen as new.
 4. Switch its triggers on here: the line's `<LINE>.on.sh` commands from the run plan
    (`al-orc stations edit <ST> --schedule-enabled true`, `--auto-drain-enabled true`). A
@@ -188,7 +190,7 @@ Update the WIP after every line.
 When every line in the plan has moved, check that nothing else of the worker is active on
 FinOpsBricks, then (after a yes) `pm2 stop worker-<name> && pm2 save`. Copy the worker's
 local run logs too, so the factory holds its full history: `rsync -a --ignore-existing
-<worker>/temp/work_records/ <factory>/temp/work_records/`. Keep the worker stopped, not
+<worker>/temp/work_records/ <factory>/.factory/work_records/`. Keep the worker stopped, not
 deleted, for a week. Record in the WIP what moved, what stayed and why, and anything that
 broke. Suggest rotating the API key if it was ever displayed.
 
